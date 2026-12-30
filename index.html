@@ -1,0 +1,71 @@
+!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ElectroLab</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#0f172a;color:#e2e8f0}
+h1{margin:0;padding:14px;background:#1e293b;font-size:20px}
+.card{background:#1e293b;margin:10px;padding:14px;border-radius:12px}
+button{background:#38bdf8;border:0;border-radius:8px;padding:12px;margin:4px 0;width:100%;font-size:16px}
+button.lock{background:#475569}
+#lab{width:100%;height:260px;display:block;background:#020617;border-radius:12px}
+input[type=range]{width:100%}
+</style></head><body>
+<h1>ElectroLab</h1><div id="app"></div>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const LEVELS=[
+{w:'World 1: Basics',t:'Voltage, current, resistance',lesson:'Voltage (V) pushes electrons. Current (I) is the flow, in amps. Resistance (R) limits it, in ohms. Ohm law: V = R x I.',q:'A 10 V battery and a 5 ohm resistor. What is the current in amps?',a:['0.5','2','50'],ok:1,lab:{V:10,R:5}},
+{w:'World 1: Basics',t:'Ohm law practice',lesson:'I = V / R. Double the resistance and the current is cut in half.',q:'12 V across 6 ohms. Current in amps?',a:['2','72','0.5'],ok:0,lab:{V:12,R:6}},
+{w:'World 1: Basics',t:'Power',lesson:'Power P = V x I, in watts. It is the heat the part has to handle.',q:'5 V and 2 A. Power in watts?',a:['2.5','10','7'],ok:1,lab:{V:5,R:2.5}},
+{w:'World 2: Circuits',t:'Series resistors',lesson:'In series, resistances add: Rt = R1 + R2. The same current flows through both.',q:'100 ohms in series with 200 ohms. Total?',a:['300','67','20000'],ok:0,lab:{V:9,R:300}},
+{w:'World 2: Circuits',t:'Parallel resistors',lesson:'In parallel: 1/Rt = 1/R1 + 1/R2. The total is always smaller than the smallest one.',q:'Two 100 ohm resistors in parallel. Total?',a:['200','50','100'],ok:1,lab:{V:9,R:50}}
+];
+let done=JSON.parse(localStorage.getItem('done')||'0');
+const app=document.getElementById('app');
+function menu(){
+ app.innerHTML='<div class="card">Progress: '+done+' / '+LEVELS.length+'</div>';
+ LEVELS.forEach((l,i)=>{const b=document.createElement('button');
+  b.textContent=(i+1)+'. '+l.t+'  ('+l.w+')';
+  if(i>done)b.className='lock';else b.onclick=()=>play(i);
+  const c=document.createElement('div');c.className='card';c.appendChild(b);app.appendChild(c);});
+}
+function play(i){
+ const l=LEVELS[i];
+ app.innerHTML='<div class="card"><b>'+l.t+'</b><p>'+l.lesson+'</p></div>'+
+ '<canvas id="lab"></canvas>'+
+ '<div class="card">Voltage <span id="vv"></span> V<input id="vs" type="range" min="1" max="24" value="'+l.lab.V+'">'+
+ 'Resistance <span id="rv"></span> ohm<input id="rs" type="range" min="1" max="500" value="'+l.lab.R+'">'+
+ '<p id="out"></p></div><div class="card"><p>'+l.q+'</p><div id="ans"></div></div><button onclick="window.back()">Back</button>';
+ lab(l);
+ const ans=document.getElementById('ans');
+ l.a.forEach((t,k)=>{const b=document.createElement('button');b.textContent=t;
+  b.onclick=()=>{if(k==l.ok){b.textContent='Correct!';if(done==i){done=i+1;localStorage.setItem('done',done);}}else b.textContent='Try again';};
+  ans.appendChild(b);});
+}
+window.back=menu;
+function lab(l){
+ const cv=document.getElementById('lab');
+ const r=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+ r.setSize(cv.clientWidth,260,false);
+ const s=new THREE.Scene();
+ const cam=new THREE.PerspectiveCamera(50,cv.clientWidth/260,0.1,100);cam.position.set(0,3,7);cam.lookAt(0,0,0);
+ s.add(new THREE.AmbientLight(0xffffff,0.6));
+ const d=new THREE.DirectionalLight(0xffffff,1);d.position.set(3,6,4);s.add(d);
+ const board=new THREE.Mesh(new THREE.BoxGeometry(8,0.3,4),new THREE.MeshStandardMaterial({color:0xf1f5f9}));board.position.y=-0.3;s.add(board);
+ const bat=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,1.6,24),new THREE.MeshStandardMaterial({color:0x22c55e}));bat.position.set(-3,0.6,0);s.add(bat);
+ const res=new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.25,1.6,24),new THREE.MeshStandardMaterial({color:0xd4a373}));res.rotation.z=Math.PI/2;res.position.set(0,0.3,0);s.add(res);
+ [0xef4444,0x7c3aed,0xfacc15].forEach((c,k)=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(0.27,0.27,0.12,24),new THREE.MeshStandardMaterial({color:c}));b.rotation.z=Math.PI/2;b.position.set(-0.45+k*0.4,0.3,0);s.add(b);});
+ const led=new THREE.Mesh(new THREE.SphereGeometry(0.5,24,24),new THREE.MeshStandardMaterial({color:0xff0000,emissive:0xff0000,emissiveIntensity:0}));led.position.set(3,0.4,0);s.add(led);
+ const vs=document.getElementById('vs'),rs=document.getElementById('rs');
+ function upd(){const V=+vs.value,R=+rs.value,I=V/R;
+  document.getElementById('vv').textContent=V;document.getElementById('rv').textContent=R;
+  document.getElementById('out').textContent='Current = '+I.toFixed(3)+' A, Power = '+(V*I).toFixed(2)+' W';
+  led.material.emissiveIntensity=Math.min(I*20,3);}
+ vs.oninput=rs.oninput=upd;upd();
+ (function loop(){if(!document.body.contains(cv))return;board.rotation.y+=0.004;bat.rotation.y=res.rotation.y=led.rotation.y=board.rotation.y;
+  s.rotation.y=board.rotation.y;r.render(s,cam);requestAnimationFrame(loop);})();
+}
+menu();
+</script></body></html>
